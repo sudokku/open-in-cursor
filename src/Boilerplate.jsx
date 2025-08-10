@@ -15,6 +15,9 @@ export default class Boilerplate extends Component {
 			siteId: props.site?.id,
 			count: this.fetchCount(),
 			showInstructions: false,
+			isOpeningInCursor: false,
+			showOpenInCursorError: false,
+			openInCursorError: '',
 		};
 
 		this.hideInstructions = this.hideInstructions.bind(this);
@@ -48,6 +51,30 @@ export default class Boilerplate extends Component {
 
 	saveCount () {
 		ipcRenderer.send('save-count', this.state.siteId, this.state.count);
+	}
+
+	openInCursor = async () => {
+		try {
+			this.setState({ isOpeningInCursor: true, openInCursorError: '' });
+			const success = await LocalRenderer.ipcAsync('open-in-cursor', this.state.siteId);
+			if (!success) {
+				this.setState({
+					showOpenInCursorError: true,
+					openInCursorError: 'Could not open Cursor for this site. Make sure Cursor is installed.',
+				});
+			}
+		} catch (e) {
+			this.setState({
+				showOpenInCursorError: true,
+				openInCursorError: (e && e.message) ? e.message : 'Unexpected error while opening Cursor.',
+			});
+		} finally {
+			this.setState({ isOpeningInCursor: false });
+		}
+	}
+
+	hideOpenInCursorError = () => {
+		this.setState({ showOpenInCursorError: false });
 	}
 
 	increaseCount () {
@@ -112,6 +139,17 @@ export default class Boilerplate extends Component {
 			<div style={{ flex: '1', overflowY: 'auto', margin: '10px' }}>
 				<h2>Hello, World!</h2>
 				{this.renderInstructions()}
+				{this.state.showOpenInCursorError && (
+					<FlyModal isOpen onRequestClose={this.hideOpenInCursorError}>
+						<Title fontSize="l">Failed to open in Cursor</Title>
+						<div style={{ padding: '20px' }}>
+							<Text fontSize="m">{this.state.openInCursorError}</Text>
+							<div style={{ marginTop: '16px' }}>
+								<Button onClick={this.hideOpenInCursorError}>OK</Button>
+							</div>
+						</div>
+					</FlyModal>
+				)}
 				{this.renderCount()}
 				<div>
 					<Button onClick={this.decreaseCount}>
@@ -127,6 +165,10 @@ export default class Boilerplate extends Component {
 					</Button>{' '}
 					&nbsp;
 					<Button onClick={this.saveCount}>Save Count</Button>
+					&nbsp;
+					<Button privateOptions={{ appearance: 'primary' }} onClick={this.openInCursor} disabled={this.state.isOpeningInCursor}>
+						Open in Cursor
+					</Button>
 				</div>
 			</div>
 		);
